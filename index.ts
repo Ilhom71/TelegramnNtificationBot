@@ -1,5 +1,6 @@
 import { Bot, InlineKeyboard } from "grammy";
 import * as fs from "node:fs";
+import { serve } from "bun";
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
 if (!token || token === "your_telegram_token_here") {
@@ -75,7 +76,7 @@ bot.command("start", async (ctx) => {
       `Salom! Sizning Telegram ID raqamingiz: ${ctx.from?.id}\n\n` +
         `Botdan foydalanish uchun .env fayliga quyidagini qo'shing:\n` +
         `ADMIN_ID=${ctx.from?.id}\n\n` +
-        `So'ng botni qayta ishga tushiring.`
+        `So'ng botni qayta ishga tushiring.`,
     );
     return;
   }
@@ -89,7 +90,7 @@ bot.command("start", async (ctx) => {
     "Salom, Admin! 👋\n\n" +
       "Menga istalgan xabar yuboring (matn, rasm, video...) — men uni barcha ulangan guruh va kanallarga tarqataman.\n\n" +
       "Buyruqlar:\n" +
-      "/chats — ulangan guruh va kanallar ro'yxati"
+      "/chats — ulangan guruh va kanallar ro'yxati",
   );
 });
 
@@ -99,13 +100,16 @@ bot.command("chats", async (ctx) => {
   if (chats.length === 0) {
     await ctx.reply(
       "Hozircha hech qanday guruh yoki kanal ulanmagan.\n" +
-        "Botni guruhga qo'shing yoki kanalga admin qilib qo'ying — u avtomatik ro'yxatga tushadi."
+        "Botni guruhga qo'shing yoki kanalga admin qilib qo'ying — u avtomatik ro'yxatga tushadi.",
     );
     return;
   }
 
   const list = chats
-    .map((c, i) => `${i + 1}. ${c.title} (${c.type === "channel" ? "kanal" : "guruh"})`)
+    .map(
+      (c, i) =>
+        `${i + 1}. ${c.title} (${c.type === "channel" ? "kanal" : "guruh"})`,
+    )
     .join("\n");
   await ctx.reply(`Ulangan chatlar (${chats.length} ta):\n\n${list}`);
 });
@@ -118,7 +122,7 @@ bot.on("message", async (ctx) => {
   if (!isAdmin(ctx.from?.id)) {
     if (ADMIN_ID === 0) {
       await ctx.reply(
-        `Sizning ID: ${ctx.from?.id}\n.env fayliga ADMIN_ID=${ctx.from?.id} deb qo'shing va botni qayta ishga tushiring.`
+        `Sizning ID: ${ctx.from?.id}\n.env fayliga ADMIN_ID=${ctx.from?.id} deb qo'shing va botni qayta ishga tushiring.`,
       );
     }
     return;
@@ -126,7 +130,7 @@ bot.on("message", async (ctx) => {
 
   if (chats.length === 0) {
     await ctx.reply(
-      "Hech qanday guruh yoki kanal ulanmagan. Avval botni guruh/kanalga qo'shing."
+      "Hech qanday guruh yoki kanal ulanmagan. Avval botni guruh/kanalga qo'shing.",
     );
     return;
   }
@@ -139,7 +143,10 @@ bot.on("message", async (ctx) => {
 
   await ctx.reply(
     `Bu xabar ${chats.length} ta guruh/kanalga yuboriladi. Tasdiqlaysizmi?`,
-    { reply_markup: keyboard, reply_parameters: { message_id: ctx.message.message_id } }
+    {
+      reply_markup: keyboard,
+      reply_parameters: { message_id: ctx.message.message_id },
+    },
   );
 });
 
@@ -192,5 +199,11 @@ bot.catch((err) => {
   console.error("Bot xatosi:", err.message);
 });
 
-bot.start({
+serve({
+  port: Number(process.env.PORT || 3000),
+  fetch() {
+    return new Response("Bot ishlayapti");
+  },
 });
+
+bot.start({});
