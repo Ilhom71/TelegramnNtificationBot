@@ -36,7 +36,6 @@ function addChat(info: ChatInfo) {
   if (!chats.some((c) => c.id === info.id)) {
     chats.push(info);
     saveChats();
-    console.log(`+ Qo'shildi: ${info.title} (${info.id})`);
   }
 }
 
@@ -45,7 +44,6 @@ function removeChat(id: number) {
   chats = chats.filter((c) => c.id !== id);
   if (chats.length !== before) {
     saveChats();
-    console.log(`- O'chirildi: ${id}`);
   }
 }
 
@@ -194,7 +192,5 @@ bot.catch((err) => {
   console.error("Bot xatosi:", err.message);
 });
 
-console.log("Bot ishga tushmoqda...");
 bot.start({
-  onStart: (me) => console.log(`Bot ishlayapti: @${me.username}`),
 });
