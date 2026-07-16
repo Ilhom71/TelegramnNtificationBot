@@ -5,4 +5,4 @@ nixPkgs = ["bun"]
 cmds = ["bun install"]
 
 [start]
-cmd = "bun run index.ts"
+cmd = "bun start"
