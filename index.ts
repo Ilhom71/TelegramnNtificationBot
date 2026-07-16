@@ -1,13 +1,34 @@
 import { Bot, InlineKeyboard } from "grammy";
 import * as fs from "node:fs";
 import { serve } from "bun";
-
+import Groq from "groq-sdk";
 const token = process.env.TELEGRAM_BOT_TOKEN;
+const groqApiKey = process.env.GROQ_API_KEY;
+
+const groq = new Groq({
+  apiKey: groqApiKey,
+});
+
+async function reqGroq(query: string): Promise<string> {
+  try {
+    const response = await groq.chat.completions.create({
+      model: "llama-3.3-70b-versatile",
+      messages: [
+        {
+          role: "user",
+          content: query,
+        },
+      ],
+    });
+
+    return response.choices[0]?.message?.content ?? "";
+  } catch (error) {
+    return `Xato: ${error}`;
+  }
+}
 
 if (!token || token === "your_telegram_token_here") {
-  console.error(
-    "Xato: .env faylida TELEGRAM_BOT_TOKEN to'ldirilmagan!",
-  );
+  console.error("Xato: .env faylida TELEGRAM_BOT_TOKEN to'ldirilmagan!");
   process.exit(1);
 }
 
@@ -19,8 +40,6 @@ const ADMIN_IDS = (process.env.ADMIN_IDS ?? "")
 /* ---------------------------------- */
 /*           CHATLARNI SAQLASH        */
 /* ---------------------------------- */
-
-console.log("admins:", process.env.ADMIN_IDS, ADMIN_IDS);
 
 const CHATS_FILE = "chats.json";
 
@@ -41,11 +60,7 @@ function loadChats(): ChatInfo[] {
 let chats: ChatInfo[] = loadChats();
 
 function saveChats() {
-  fs.writeFileSync(
-    CHATS_FILE,
-    JSON.stringify(chats, null, 2),
-    "utf-8",
-  );
+  fs.writeFileSync(CHATS_FILE, JSON.stringify(chats, null, 2), "utf-8");
 }
 
 function addChat(info: ChatInfo) {
@@ -88,10 +103,7 @@ bot.on("my_chat_member", (ctx) => {
 
   const status = ctx.myChatMember.new_chat_member.status;
 
-  if (
-    status === "member" ||
-    status === "administrator"
-  ) {
+  if (status === "member" || status === "administrator") {
     addChat({
       id: chat.id,
       title: chat.title ?? "Noma'lum chat",
@@ -99,10 +111,7 @@ bot.on("my_chat_member", (ctx) => {
     });
   }
 
-  if (
-    status === "left" ||
-    status === "kicked"
-  ) {
+  if (status === "left" || status === "kicked") {
     removeChat(chat.id);
   }
 });
@@ -127,9 +136,7 @@ bot.command("start", async (ctx) => {
   }
 
   if (!isAdmin(ctx.from?.id)) {
-    await ctx.reply(
-      "Siz ushbu botdan foydalanish huquqiga ega emassiz.",
-    );
+    await ctx.reply("Siz ushbu botdan foydalanish huquqiga ega emassiz.");
 
     return;
   }
@@ -147,10 +154,7 @@ bot.command("start", async (ctx) => {
 /* ---------------------------------- */
 
 bot.command("chats", async (ctx) => {
-  if (
-    ctx.chat.type !== "private" ||
-    !isAdmin(ctx.from?.id)
-  ) {
+  if (ctx.chat.type !== "private" || !isAdmin(ctx.from?.id)) {
     return;
   }
 
@@ -167,16 +171,12 @@ bot.command("chats", async (ctx) => {
     .map(
       (chat, index) =>
         `${index + 1}. ${chat.title} (${
-          chat.type === "channel"
-            ? "kanal"
-            : "guruh"
+          chat.type === "channel" ? "kanal" : "guruh"
         })`,
     )
     .join("\n");
 
-  await ctx.reply(
-    `Ulangan chatlar (${chats.length} ta):\n\n${list}`,
-  );
+  await ctx.reply(`Ulangan chatlar (${chats.length} ta):\n\n${list}`);
 });
 
 /* ---------------------------------- */
@@ -188,10 +188,7 @@ type PendingMessage = {
   messageId: number;
 };
 
-const pendingMessages = new Map<
-  number,
-  PendingMessage
->();
+const pendingMessages = new Map<number, PendingMessage>();
 
 /* ---------------------------------- */
 /*            XABARLAR                */
@@ -223,9 +220,7 @@ bot.on("message", async (ctx) => {
 
   // Admin emas
   if (!isAdmin(ctx.from?.id)) {
-    await ctx.reply(
-      "Siz ushbu botdan foydalanish huquqiga ega emassiz.",
-    );
+    await ctx.reply("Siz ushbu botdan foydalanish huquqiga ega emassiz.");
 
     return;
   }
@@ -264,112 +259,80 @@ bot.on("message", async (ctx) => {
 /*             CANCEL                 */
 /* ---------------------------------- */
 
-bot.callbackQuery(
-  "broadcast:cancel",
-  async (ctx) => {
-    if (!isAdmin(ctx.from.id)) return;
+bot.callbackQuery("broadcast:cancel", async (ctx) => {
+  if (!isAdmin(ctx.from.id)) return;
 
-    pendingMessages.delete(ctx.from.id);
+  pendingMessages.delete(ctx.from.id);
 
-    await ctx.answerCallbackQuery(
-      "Bekor qilindi",
-    );
+  await ctx.answerCallbackQuery("Bekor qilindi");
 
-    await ctx.editMessageText(
-      "❌ Yuborish bekor qilindi.",
-    );
-  },
-);
+  await ctx.editMessageText("❌ Yuborish bekor qilindi.");
+});
 
 /* ---------------------------------- */
 /*               SEND                 */
 /* ---------------------------------- */
 
-bot.callbackQuery(
-  "broadcast:send",
-  async (ctx) => {
-    if (!isAdmin(ctx.from.id)) return;
+bot.callbackQuery("broadcast:send", async (ctx) => {
+  if (!isAdmin(ctx.from.id)) return;
 
-    const pending = pendingMessages.get(
-      ctx.from.id,
-    );
+  const pending = pendingMessages.get(ctx.from.id);
 
-    if (!pending) {
-      await ctx.answerCallbackQuery(
-        "Xabar topilmadi. Qaytadan yuboring.",
-      );
+  if (!pending) {
+    await ctx.answerCallbackQuery("Xabar topilmadi. Qaytadan yuboring.");
 
-      return;
-    }
+    return;
+  }
 
-    pendingMessages.delete(ctx.from.id);
+  pendingMessages.delete(ctx.from.id);
 
-    await ctx.answerCallbackQuery();
+  await ctx.answerCallbackQuery();
 
-    await ctx.editMessageText(
-      "⏳ Xabar yuborilmoqda...",
-    );
+  await ctx.editMessageText("⏳ Xabar yuborilmoqda...");
 
-    const { chatId, messageId } = pending;
+  const { chatId, messageId } = pending;
 
-    let success = 0;
-    const failed: string[] = [];
+  let success = 0;
+  const failed: string[] = [];
 
-    for (const chat of [...chats]) {
-      try {
-        await ctx.api.copyMessage(
-          chat.id,
-          chatId,
-          messageId,
-        );
+  for (const chat of [...chats]) {
+    try {
+      await ctx.api.copyMessage(chat.id, chatId, messageId);
 
-        success++;
-      } catch (err: any) {
-        failed.push(chat.title);
+      success++;
+    } catch (err: any) {
+      failed.push(chat.title);
 
-        // Bot guruhdan chiqarilgan bo'lsa
-        if (
-          err?.error_code === 403 ||
-          err?.description?.includes(
-            "bot was kicked",
-          )
-        ) {
-          removeChat(chat.id);
-        }
-
-        console.error(
-          `Yuborilmadi (${chat.title}):`,
-          err?.description ?? err,
-        );
+      // Bot guruhdan chiqarilgan bo'lsa
+      if (
+        err?.error_code === 403 ||
+        err?.description?.includes("bot was kicked")
+      ) {
+        removeChat(chat.id);
       }
 
-      // Flood limitdan saqlanish
-      await new Promise((resolve) =>
-        setTimeout(resolve, 150),
-      );
+      console.error(`Yuborilmadi (${chat.title}):`, err?.description ?? err);
     }
 
-    let report = `✅ Yuborildi: ${success} ta chatga`;
+    // Flood limitdan saqlanish
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  }
 
-    if (failed.length > 0) {
-      report += `\n\n⚠️ Yuborilmadi (${failed.length}):\n${failed.join(
-        "\n",
-      )}`;
-    }
+  let report = `✅ Yuborildi: ${success} ta chatga`;
 
-    await ctx.editMessageText(report);
-  },
-);
+  if (failed.length > 0) {
+    report += `\n\n⚠️ Yuborilmadi (${failed.length}):\n${failed.join("\n")}`;
+  }
+
+  await ctx.editMessageText(report);
+});
 
 /* ---------------------------------- */
 /*             ERRORLAR               */
 /* ---------------------------------- */
 
 bot.catch((err) => {
-  console.error(
-    "Bot xatosi:",
-    err.message,
-  );
+  console.error("Bot xatosi:", err.message);
 });
 
 /* ---------------------------------- */
@@ -379,9 +342,7 @@ bot.catch((err) => {
 serve({
   port: Number(process.env.PORT || 3000),
   fetch() {
-    return new Response(
-      "Bot ishlayapti!",
-    );
+    return new Response("Bot ishlayapti!");
   },
 });
 
